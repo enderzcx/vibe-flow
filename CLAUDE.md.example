@@ -1,0 +1,225 @@
+# 关于 <YOUR_NAME>
+
+- <your role / style preferences>
+- 中英文混用，直接给结论，不废话，不用 emoji
+- 并行处理，plan 先行
+
+## 工程标准（必须遵守）
+
+**完整参考**: `<YOUR_PATH>\engineering-playbook.md`
+
+按 4 块组织：开工前 → 工作中 → 收口前 → 沉淀。
+
+---
+
+### § 1. 开工前 — 任务入口
+
+**Skill `/vibe-flow` 自动路由**。任何"我要开始做点什么"先过它。本节列触发词 + 决策树兜底。
+
+#### 1.1 触发词分流
+
+| 用户说 | 走 | 工具 |
+|---|---|---|
+| `explore X` / `vibe X` / `spike X` / `先验证` / `试一下` | vibe lane | `/vibe-default` |
+| `想做新项目` / `起项目` / `kickoff X` | 4 问路由 | `/vibe-flow` §3 |
+| `改 X` / `修 Y` / `做下 Z`（>5 行 / 跨文件 / prod） | 5 字段 echo | `/task-echo-back` |
+| 单文件 typo / 单 import / 已 echo 范围内延续 | trivial | 直接做 |
+
+#### 1.2 Gravity 决策（vibe 之外的 default 路径）
+
+按**风险可逆性**分档，不按对象类别：
+
+| 档 | 后果 | 入口要求 | commit 要求 |
+|---|---|---|---|
+| **G3 Keystone** | 资金 / 数据 / 凭据 / 不可逆外部写 | 必须 plan-first + Codex review until GO | 契约测试 / 黄金用例；PR 必填影响面 + 回滚 + 验证 |
+| **G2 Philosophy** | pipeline / 策略 / prompt / 跨 agent 逻辑 | 简要 plan | `/check` 自审 + smoke；PR 必填影响面 + 验证命令 |
+| **G1 Agent** | 单项目 UI / 脚本 / 配置 | 直接干 | lint + typecheck 通过 |
+
+**G3 嗅觉信号**（出现这些 → 自动升 G3，即使表面像 G2）：
+fencing / lock_epoch / saga / idempotency / HMAC / JWT / 跨进程鉴权 / isolation level / FOR UPDATE / 多 phase 协作 / 跨进程协议
+
+**User override 触发词**：
+- `直接做` / `不要 plan` / `快速做` → 强制 code-first；G3 任务必留 waiver 理由
+- `走 plan-first` / `先出 plan` → 强制 plan-first（即使 G1/G2）
+
+**不确定 Gravity 时向上取一级。**
+
+#### 1.3 Vibe Exception
+
+vibe 触发词命中（§1.1 第一行）→ **入口跳 Gravity，只判红线**。
+
+**Vibe 红线 = G3 Keystone 二者任一**：
+- (a) **G3 后果类**（资金 / 数据 / 凭据 / 不可逆外部写）
+- (b) **G3 嗅觉信号**（fencing / lock_epoch / saga / HMAC / JWT / FOR UPDATE / 多 phase 协作 etc.）
+
+任意命中 → 入口转 G3 plan-first，**不允许 vibe 内升级**（避免 spike HMAC auth 这种被当 vibe 通过的反例）。
+全部 OK → 走 `/vibe-default` 7 步流程；vibe 跑完进 Promotion Gate 再判 Gravity。
+
+#### 1.4 任务开工声明（非 trivial 必出）
+
+非 trivial 任务（>5 行 / 跨文件 / 涉及 prod / 涉及多人）开工前**第一句话**明示：
+
+```
+mode:    vibe / code-first / plan-first
+gravity: G1 / G2 / G3
+reason:  <一句话>（特别是 G3 但走 code-first 时必留 waiver）
+```
+
+历史数据：plan-first 4 轮 review × 5min ≈ 20min；等价 code-first 多轮 implementation review × build cycle ≈ 数天。**不确定时选 plan-first。**
+
+#### 1.5 项目分层（入口分类）
+
+- **主航道**（对外交付 / 赚钱）：完整 G1-G3 流程，主用 plan-first
+- **技术母体**（支撑基础设施）：G2 流程
+- **实验**（探索 / 验证）：G1 流程，不需要 CI / review / runbook；适合 vibe 入口
+
+
+---
+
+### § 2. 工作中 — 守则
+
+#### 2.1 Environment Awareness（动手前 3 问）
+
+1. 环境 = local / dev / prod 哪个？
+2. 是否有 stale 进程（uvicorn / vite / Playwright / docker）正服旧代码？
+3. 这次操作是否可逆？
+
+**不可逆 + prod = 不进 vibe lane**。**dev / prod 同时改 → 显式说"我在改 prod"**。
+
+#### 2.2 Source Fidelity（事实类任务防幻觉）
+
+写简历 / 商业文档 / 项目分析 / 人物分析时：
+
+- 每条事实声明配 primary source path / URL
+- 拿不到 → 显式标 `[UNVERIFIED]`
+- **不准从截图 / 二手 commentary 推断事实**——直接读源
+- **关键命名约定 / 项目身份识别错误 = G3 错误**（举例：<YOUR_PRODUCT> 是独立产品，不是任何项目子组件）
+
+#### 2.3 Rationalization Watch（自欺自欺检测）
+
+出现以下念头时**立即停 + 跑验证**：
+
+| 念头 | 实际意味 | 规则 |
+|---|---|---|
+| "应该好了" / "should work now" | 没跑验证就想收工 | 停。先跑验证命令 |
+| "试一下就知道" | 没假设在碰运气 | 停。先写出根因假设 |
+| "和上次一样的问题" | 把新症状当旧 pattern | 停。从头读执行路径 |
+| "这是小改动，不用测" | 给跳过流程找借口 | 停。G3 没"小改动" |
+| "先上线看看" | 拿生产当测试环境 | 停。G2+ 不许 |
+| "框架对此沉默" / "这套规则不适合我" | 没遵守已有规则在反向甩锅 | 停。先核对 CLAUDE.md / VIBE_FACTORY 是否真有规则，再决定改框架还是改自己 |
+
+---
+
+### § 3. 收口前 — 验证 + commit
+
+#### 3.1 Definition of Done（声明完成的强制证据）
+
+任何"完成 / done / OK / 跑通了"声明前必须有具体证据：
+
+| 改动类型 | 必交付证据 |
+|---|---|
+| UI 改动 | 浏览器截图 / Playwright 输出 / DevTools network |
+| 部署改动 | curl prod URL HTTP code + body 摘要 / CI status / log |
+| 代码改动 | 测试输出 / 命令实跑日志 |
+| 数据库改动 | psql 验证 query 输出 |
+| **设计 / 视觉任务** | echo 阶段把关键参数量化（颜色 hex、透明度 0.X、动画时长 ms、间距 px、字号、阴影偏移等），**禁用"看着舒服 / 高级感 / 不和谐"等主观词作为验收标准**。Self-check 时对照量化值跑 N 次迭代直到匹配 |
+
+**不能验证 → 显式说"无法验证：<原因>"，不要默认报"done"。**
+**`git push` ≠ deployed。代码改完 ≠ 跑通。CI 绿 ≠ prod 健康。**
+
+#### 3.2 发布闸门（按 Gravity 适用范围）
+
+**G2+ 部署型改动** 走完整 Stage 1-3：
+- Stage 1 Pre-merge: lint + typecheck + unit test + build + AI review
+- Stage 2 Pre-deploy: 完整 test suite + 生产构建
+- Stage 3 Post-deploy: health check + 关键指标无退化
+
+**G2 非部署型改动**（prompt / pipeline / strategy 等不走 deploy）：仅 Stage 1 lint + typecheck + `/check` 自审 + smoke。**不要求** full suite + prod build。
+
+**G1 改动**：lint + typecheck 通过即可。
+
+**绝对红线**：G3 模块未 review 不许发 / schema 变更无 down migration 不许发 / 凭据硬编码不许发
+
+**测试优先级**：契约测试 (G3 接口) > 高价值集成 (赚钱路径) > smoke e2e (5-10 条) > 事故回归。
+AI 生成测试必须引用需求断言，不能只断言"没抛异常"。**G3 模块至少手写 1-3 个黄金用例**。
+
+**回滚优先**：所有 G2+ 改动必须可回滚。出问题先回滚再排查。
+
+#### 3.3 Codex Review 通路 + Artifact
+
+详细见 `~/.claude/memory/codex-review-guide.md`（含三通路用法 + artifact 写法）。
+
+**强制 artifact**：每次 review 通过（GO 或 WAIVER）必须生成：
+```
+~/.claude/review-artifacts/<diff-hash>.json
+{ "verdict": "GO" | "WAIVER:<reason>",
+  "diff_hash": "<sha256 of git diff --cached>",
+  "reviewed_at": "<ISO>", "branch": "<name>" }
+```
+
+`~/.claude/hooks/codex-review-gate.sh` 在 PreToolUse Bash 阶段拦 `git commit`，verdict ∈ {GO, WAIVER:*} 才放行。`vibe/*` 和 `spike/*` 分支默认豁免。
+
+**WAIVER ≠ G3 release pass**: artifact WAIVER 只解 hook commit gate，**不替代 G3 review until GO**。G3 改动即使 commit 用 WAIVER 也**禁止 release**——主航道部署前必须有真 review GO。
+
+#### 3.4 Review Finding 分级路由
+
+review 发现的问题按风险分四类，**不要一个一个问**：
+
+| 类型 | 定义 | 处理 |
+|---|---|---|
+| `safe_auto` | 无风险（typo、缺 import、格式） | 直接修，不用问 |
+| `gated_auto` | 改行为但大概率正确（null check、错误处理） | 攒一批，让 owner 确认一次 |
+| `manual` | 需要判断（架构、行为变更、安全权衡） | 逐条列出，等 owner 决定 |
+| `advisory` | 仅供参考 | 提一嘴，不阻塞 |
+
+**Gravity 修正**: G1 模块 findings 多走 `safe_auto`；G3 模块默认走 `manual`，除纯格式外。
+
+---
+
+### § 4. 沉淀 — 文档 / 记忆 / 协作纪律
+
+#### 4.1 Plan-doc Half-Life（防 doc 通胀）
+
+每个 plan / proposal / brief 文件顶部 frontmatter 必填：
+
+```yaml
+half_life: 24h | 7d | 30d | permanent
+archive_at: <ISO 日期>
+```
+
+- `24h` = vibe spike 用，跑完即 archive
+- `7d` = G2 改动 + 一次性 review
+- `30d` = 长期 reference
+- `permanent` = canonical wiki（极少用）
+
+**到期未续期** → Claude 在新 session 启动时主动提示"这些 plan 该 archive"，不自动删。
+
+#### 4.2 Multi-Session Handoff（建议，无强制）
+
+并行工作流配 `STATUS.md`，3 行：last_action / next / blockers。
+**仅建议，无 hook 强制**。不读就抢着干 = 浪费 5-10 分钟重新定位。
+
+---
+
+## AI Native overlay（贯穿 §1-§4）
+
+实时干预，**不属任一块、横跨四块**。当我做以下事时主动提醒 `⚡ AI Native check: [建议]`：
+
+- 手动写可以 AI 生成的样板代码
+- 手动查可以 Agent 搜索的信息
+- 反复做可以自动化的操作
+- 没用 plan 就直接写代码（**G1 直接干 + code-first override 时不触发**——避免跟 §1.2 / §1.4 冲突）
+- 自己调 API 不让 Agent 并行
+
+## 参考文档（按需读取）
+
+- 工程实践层 Playbook：`<YOUR_PATH>\engineering-playbook.md`
+- Vibe Factory 框架：`<YOUR_PATH>\VIBE_FACTORY.md`
+- Codex review 详细指南：`~/.claude/memory/codex-review-guide.md`
+- 你自己的私有 memory：`~/.claude/memory/`（不 commit 进 framework repo）
+
+## 沟通偏好
+
+- 简洁，能一句不用三句
+- 代码直接给，不先问
+- 发现问题直接说

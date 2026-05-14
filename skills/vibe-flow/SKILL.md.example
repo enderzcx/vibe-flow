@@ -1,0 +1,216 @@
+---
+name: vibe-flow
+description: Complete vibe workflow entry. Single skill that routes any "I want to start working on X" request to the right path - new project 4-question / vibe lane (explore/spike) / non-trivial task 5-field echo / or trivial direct execution. Auto-applies Environment Awareness, Definition of Done, Source Fidelity, Plan-doc Half-Life throughout. Triggers - explore, spike, vibe, 先验证, 试一下, 探索, 新项目, 想做, 想开, 起项目, 来个项目, 开始, 我要做, 改一下, 改下, 修下, 修一下, 做个, 做一个, work on, build, start project, fix, implement, create, kickoff.
+---
+
+# /vibe-flow — 工作流单入口
+
+任何"我要开始做点什么"的请求从这里走。**自动识别 + 自动路由**，不用再选。
+
+---
+
+## Step 1: 自动识别任务类型
+
+| 用户说 | 识别为 | 走法 |
+|---|---|---|
+| "explore X" / "spike X" / "vibe X" / "先验证" / "试一下" / "探索 X" | **探索性** | → §2 vibe lane 7 步 |
+| "想做新项目" / "起个项目" / "想开个 X" / "我要做 W" | **新项目** | → §3 新项目 4 问 |
+| "改 X" / "修 Y" / "做下 Z" / "加 W" / "实现 V"（>5 行 / 跨文件 / 涉及 prod / 涉及多人） | **非 trivial 任务** | → §4 5 字段 echo |
+| 单文件 typo / 单 import / 已 echo 范围内延续 | **trivial** | 直接做 |
+| 用户已指定具体 skill（如 "用 X skill" / "用 Y 工具"） | **指定** | 走那个 skill，不路由 |
+
+---
+
+## Step 2: Vibe Lane 7 步（探索性任务）
+
+完整定义参考：本 repo `skills/vibe-default/SKILL.md`（包含 7 步详情）；如有自己的 vibe / spike 流程文档也可挂这里。
+
+### 2.1 红线检查（hard stop）
+
+任意一条命中 → **STOP，转 G2/G3 Production Lane**：
+
+- 真钱（生产数据库 / 支付 / 订阅）
+- 真用户数据（非自己 / 非 fixture）
+- 生产凭据（prod API key / token / HMAC kid-secret）
+- 不可逆外部写（charge / send-email / post-public）
+
+全 OK → 继续。
+
+### 2.2 写 MVP Brief（落盘 + half_life: 24h）
+
+文件：`<repo>/spike/MVP-BRIEF-<short-name>.md`，8 字段：
+
+```
+要验证什么 / 不验证什么 / 成功信号（可执行）/ Demo 入口 /
+已知风险 / Cost Guardrail / Signal Check / Vibe-only Dependencies
+```
+
+### 2.3 起 spike branch
+
+```bash
+git checkout -b vibe/<name>   # 或 spike/<name>
+```
+
+vibe/* 和 spike/* 分支会被 codex-review-gate hook 自动豁免。
+
+### 2.4 配 cost guardrail
+
+默认：**timebox 4h / $2 / 50 API call**。任一上限达到立即 stop + 写 retro。
+
+### 2.5 直接进代码
+
+不写 plan、不调 /codex:review、不分 G1/G2/G3、不强制契约测试。
+
+### 2.6 Promotion Gate（每 4h 累计提醒一次）
+
+主动问："**该 Drop / Iterate / Promote 了吗？**" 不强制走 gate，强制问。
+
+### 2.7 退出 3 选 1
+
+| 决定 | 含义 | 下一步 |
+|---|---|---|
+| **Drop** | 不值得继续 | 1 行 retro 沉记忆，archive spike 分支 |
+| **Iterate** | 继续探索 | 回 §2.5；2 次后强制 owner 显式确认 |
+| **Promote** | 值得上线 | 进 G2 工程化——**开新 feature 分支重写**，不直接 merge spike |
+
+---
+
+## Step 3: 新项目 4 问（新项目入口）
+
+我先 echo 4 问等你回：
+
+```
+项目目标:    一句话讲清要解决什么
+受众 + 付费: 谁用 / 有付费意向 / 自己 dogfood？
+确定性:      已知一定要做 / 还在验证 / 完全探索？
+时间预算:    今晚 / 一周 / 一月 / 长期？
+```
+
+根据答案自动落路径：
+
+| 答案 | 路径 | 走法 |
+|---|---|---|
+| 完全探索 + 自己 dogfood | **A** | 起 `vibe/v0` 分支 → 走 §2 vibe lane 7 步 |
+| 已知要做但不知架构 | **B** | 用你的 plan-first 流程出方案（half_life:7d）→ 起 repo → G2 工程化 |
+| 有付费客户 / 真上线 | **C** | 走 plan-first + 工程化全套，**禁 vibe** |
+
+> 路径 B/C 提到的 plan-first / 工程化流程是你自己的工具链——可选 `/think`、`/triad`、或团队 SOP 等。本 repo 不强制。
+
+### 3.1 新项目 repo 起好后必做 3 件
+
+1. 写**项目级 CLAUDE.md**（让 agent 每次进来不用重复解释）
+2. 决定**是否沉记忆 / wiki**（长期项目沉，探索性不沉）
+3. 定**branch 策略**（探索 = vibe/v0 → main 重写；要做 = main + feature/*）
+
+---
+
+## Step 4: 5 字段 Echo（非 trivial 任务）
+
+非 trivial（>5 行 / 跨文件 / 涉及 prod / 涉及多人）开工前必输出：
+
+```
+目标:    <这次到底要什么——一句话>
+非目标:  <哪些显式不做——避免 scope creep>
+环境:    <local / dev / prod>
+成功信号: <跑什么命令看什么数字 / 截图 / log>
+证据来源: <主要依据哪个文件 / URL / 之前哪个对话>
+```
+
+Echo 后等用户：
+
+- "对" / "continue" / "做吧" → 立即开干
+- 改某字段 → 重 echo
+- "不用 echo 直接做" → 跳过
+
+完整模板见你的 engineering-playbook 任务输入模板章节。
+
+### 不需要 echo 的情况
+
+- 单文件 typo / lint
+- 单行 import
+- 已在前一个 echo 范围内的延续
+- 用户明确说"不需要 echo / 直接做 / 快速做"
+- 用户给的指令本身就含 5 字段
+
+---
+
+## Step 5: 全程通用规则（贯穿任何路径）
+
+不论走 §2/§3/§4 哪条，下面 4 条规则**始终生效**（来自 CLAUDE.md）：
+
+### 5.1 Environment Awareness（动手前 3 问）
+
+1. 环境 = local / dev / prod？
+2. 是否有 stale 进程（uvicorn / vite / docker）正服旧代码？
+3. 这次操作是否可逆？
+
+**不可逆 + prod = 不进 vibe lane**（强转 §3.C 路径）。
+
+### 5.2 Definition of Done（必有证据）
+
+| 改动类型 | 必交付证据 |
+|---|---|
+| UI | 浏览器截图 / Playwright |
+| 部署 | curl + HTTP code + log |
+| 代码 | 测试输出 |
+| 数据库 | psql 验证 query |
+
+**`git push` ≠ deployed。CI 绿 ≠ prod 健康。** 不能验证 → 显式说"无法验证：原因"。
+
+### 5.3 Source Fidelity（事实类）
+
+写文档 / 简历 / 分析时每条事实配 primary source；找不到的标 `[UNVERIFIED]`。**关键命名约定 / 项目身份识别错误 = G3 错误**。
+
+### 5.4 Plan-doc Half-Life（防 doc 通胀）
+
+每个 plan 顶部 frontmatter：
+
+```yaml
+half_life: 24h | 7d | 30d | permanent
+archive_at: <ISO>
+```
+
+vibe spike 默认 24h；G2 改动 7d；canonical wiki permanent。
+
+---
+
+## Step 6: 退出 / 收口（commit 阶段）
+
+任何 commit 触发 `codex-review-gate.sh`：
+
+- vibe/* spike/* 分支 → 自动豁免
+- 其他分支 → 必须有 review artifact（GO / WAIVER:reason）
+
+→ 没 artifact = block；运行 review 流程拿 GO 后写 artifact（手写或借助 `/codex:review` 等工具，见 `memory/codex-review-guide.md`），或 WAIVER 显式跳过
+
+---
+
+## 触发示例（你这么说我自动跑）
+
+| 你说 | 我跑 |
+|---|---|
+| "explore 一下用 X 库" | §2 vibe lane 7 步 |
+| "想做个新项目 X" | §3 新项目 4 问 |
+| "修下 X 模块的 Y bug" | §4 5 字段 echo |
+| "改个 typo" | 直接做（trivial） |
+| "用 plan-first 出个 X 方案" | 走 plan-first 流程（你的工具） |
+| "我开始干 X" / "kickoff X" | §1 自动判断后路由 |
+
+---
+
+## 跟其他 skill 的关系
+
+- 本 skill = **统一入口**，自动路由
+- `/vibe-default` = 直接进 vibe lane（跳过路由判断，user 已知是 vibe）
+- `/task-echo-back` = 直接 5 字段 echo（跳过路由）
+- 你自己的 plan / review / orchestration skills = 具体子流程，user 显式调
+
+**默认走 /vibe-flow**，user 明确说 specific skill 名才用其他。
+
+---
+
+## 一句话
+
+**说一句"我要做 X" → 我自动判断类型 → 自动路由到对应路径 → 全程应用 4 条通用规则 → 退出时 hook 把关 commit**。
+
+不用再选路径，不用再背规则。
